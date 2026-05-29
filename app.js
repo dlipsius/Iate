@@ -24,6 +24,7 @@ const elements = {
   eatButton: document.querySelector("#eatButton"),
   fastElapsed: document.querySelector("#fastElapsed"),
   fastHistory: document.querySelector("#fastHistory"),
+  fastInfoCard: document.querySelector("#fastInfoCard"),
   fastStatus: document.querySelector("#fastStatus"),
   mealAddFoodButton: document.querySelector("#mealAddFoodButton"),
   mealDialog: document.querySelector("#mealDialog"),
@@ -60,6 +61,7 @@ const elements = {
   trackerManageFoodsButton: document.querySelector("#trackerManageFoodsButton"),
   weedConsumeButton: document.querySelector("#weedConsumeButton"),
   weedCurrentStreak: document.querySelector("#weedCurrentStreak"),
+  weedGapNote: document.querySelector("#weedGapNote"),
   weedMeterFill: document.querySelector("#weedMeterFill"),
   weedMeterNote: document.querySelector("#weedMeterNote"),
   weedStreakButton: document.querySelector("#weedStreakButton"),
@@ -415,6 +417,44 @@ function completedFasts() {
   return state.entries.filter((entry) => entry.type === "fast" && entry.status === "completed" && entry.endedAt);
 }
 
+function fastingInfoForDuration(milliseconds) {
+  const hours = milliseconds / 3600000;
+  if (hours < 4) {
+    return {
+      title: "Fed state",
+      text: "Your body is mostly using recent food energy. Insulin is typically higher after eating, and fasting adaptations are just beginning.",
+    };
+  }
+  if (hours < 12) {
+    return {
+      title: "Between meals",
+      text: "Your body may start leaning more on stored glycogen between meals. Hunger can rise and fall in waves.",
+    };
+  }
+  if (hours < 18) {
+    return {
+      title: "Glycogen shifting",
+      text: "Liver glycogen may be trending lower, so fat use can begin increasing. Hydration and electrolytes can matter more here.",
+    };
+  }
+  if (hours < 24) {
+    return {
+      title: "Fat use rising",
+      text: "Fat-burning and ketone production may be increasing. Autophagy-related cleanup may be starting to rise, but timing varies by person.",
+    };
+  }
+  if (hours < 36) {
+    return {
+      title: "Autophagy may be increasing",
+      text: "Cellular recycling signals may be more active during longer fasts. This is not a guaranteed switch, and Crohn's symptoms or medications can change what is safe.",
+    };
+  }
+  return {
+    title: "Extended fast",
+    text: "This is a longer fast. Autophagy and ketones may be higher, but extended fasting can carry risks. Consider medical guidance, especially with Crohn's.",
+  };
+}
+
 function cannabisEntries() {
   return state.entries.filter((entry) => entry.type === "cannabis");
 }
@@ -530,18 +570,56 @@ const cannabisDailyGuide = [
 ];
 
 function cannabisStageForDuration(milliseconds) {
-  const day = Math.max(1, Math.floor(milliseconds / 86400000) + 1);
+  const interval = Math.max(1, Math.floor(milliseconds / 43200000) + 1);
+  const day = Math.ceil(interval / 2);
+  const half = interval % 2 === 1 ? "first 12h" : "second 12h";
   const dailyGuide = cannabisDailyGuide[day - 1];
   if (dailyGuide) {
     return {
-      label: `Day ${day}: ${dailyGuide.title}`,
-      points: dailyGuide.points,
+      label: `Day ${day}, ${half}: ${dailyGuide.title}`,
+      points: cannabisHalfDayPoints(day, interval, dailyGuide.points),
     };
   }
   return {
-    label: `Day ${day}: Long-term streak`,
-    points: ["Keep watching patterns, triggers, sleep, mood, and appetite.", "Use the almanac to notice what helps you keep the streak going."],
+    label: `Day ${day}, ${half}: Long-term streak`,
+    points: ["Past two months, the app keeps tracking your streak and gaps.", "Watch triggers, sleep, libido, mood, and appetite as your long-term baseline becomes clearer."],
   };
+}
+
+function cannabisHalfDayPoints(day, interval, dailyPoints) {
+  const halfIndex = interval % 2 === 1 ? 0 : 1;
+  const phasePoint = dailyPoints[halfIndex] || dailyPoints[0];
+  const secondaryPoint = dailyPoints[halfIndex + 1] || dailyPoints[dailyPoints.length - 1];
+  return [phasePoint, cannabisWithdrawalFocus(day, halfIndex), secondaryPoint];
+}
+
+function cannabisWithdrawalFocus(day, halfIndex) {
+  if (day <= 3) {
+    return halfIndex
+      ? "Early withdrawal can show up as sleep changes, appetite weirdness, restlessness, or irritability."
+      : "Cravings may come in waves; a wave is a body signal, not a command.";
+  }
+  if (day <= 10) {
+    return halfIndex
+      ? "Libido can temporarily dip or feel inconsistent during this stretch; that does not mean it is permanent."
+      : "This is often the peak withdrawal zone: sleep, mood, appetite, and motivation may feel rough.";
+  }
+  if (day <= 21) {
+    return halfIndex
+      ? "The DMN is the brain's mind-wandering/self-talk network; you may notice more sober reflection or rumination."
+      : "Sleep and appetite may begin normalizing, though vivid dreams or flat mood can still happen.";
+  }
+  if (day <= 42) {
+    return halfIndex
+      ? "DMN-style self-talk can become identity work here: who you are, what you enjoy, and how you relax without THC."
+      : "Social confidence, libido, and motivation may return unevenly; look for trends, not one perfect day.";
+  }
+  if (day <= 60) {
+    return halfIndex
+      ? "By this phase, many people notice steadier mood and clearer thinking, while surprise cravings can still appear."
+      : "Use the streak as data: sleep, sex drive, focus, appetite, and mood may show your new baseline.";
+  }
+  return "Longer streaks are about maintenance: triggers can still appear, but they often lose intensity with repetition.";
 }
 
 function weeklyTrackerEntries() {
@@ -582,8 +660,11 @@ function renderWeedMeter() {
   elements.weedMeterFill.style.setProperty("--weed-fill-color", levelColors[meterLevel]);
   elements.weedStatus.textContent = `${meterLevel} / 7`;
   elements.weedMeterNote.textContent = lastEntry
-    ? `Since last: ${formatDuration(new Date() - new Date(lastEntry.createdAt))}${previousEntry ? `. Last gap: ${formatDuration(new Date(lastEntry.createdAt) - new Date(previousEntry.createdAt))}` : "."}`
-    : "Tap consume to record the time.";
+    ? `Since last: ${formatDuration(new Date() - new Date(lastEntry.createdAt))}`
+    : "Since last: no logs yet";
+  elements.weedGapNote.textContent = previousEntry
+    ? `Last gap: ${formatDuration(new Date(lastEntry.createdAt) - new Date(previousEntry.createdAt))}`
+    : "Last gap appears after two logs.";
   elements.weedCurrentStreak.textContent = allEntries.length
     ? `Current streak: ${formatDuration(new Date() - new Date(allEntries[0].createdAt))}`
     : "Current streak: no consume logs yet";
@@ -628,13 +709,23 @@ function renderFastPanel() {
 
   if (currentFast) {
     const startedAt = currentFast.startedAt || currentFast.createdAt;
+    const elapsed = new Date() - new Date(startedAt);
+    const info = fastingInfoForDuration(elapsed);
     elements.fastStatus.textContent = "Fasting now";
-    elements.fastElapsed.textContent = `${formatDuration(new Date() - new Date(startedAt))} so far, started ${displayMonthDayTime(startedAt)}`;
+    elements.fastElapsed.textContent = `${formatDuration(elapsed)} so far, started ${displayMonthDayTime(startedAt)}`;
+    elements.fastInfoCard.innerHTML = `
+      <strong>${escapeText(info.title)}</strong>
+      <p>${escapeText(info.text)}</p>
+    `;
     elements.startFastButton.disabled = true;
     elements.stopFastButton.disabled = false;
   } else {
     elements.fastStatus.textContent = "Not fasting";
     elements.fastElapsed.textContent = "Start a fast when you begin.";
+    elements.fastInfoCard.innerHTML = `
+      <strong>Not fasting yet</strong>
+      <p>Start a fast to see what may be happening over time.</p>
+    `;
     elements.startFastButton.disabled = false;
     elements.stopFastButton.disabled = true;
   }

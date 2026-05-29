@@ -7,7 +7,7 @@
     <title>Food Diet Fine Tuner</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css?v=46" />
+    <link rel="stylesheet" href="./styles.css?v=49" />
   </head>
   <body>
     <main class="app-shell home-shell" aria-label="Food tracker home">
@@ -30,6 +30,10 @@
             <button id="startFastButton" class="fast-button start-fast" type="button">Start fast</button>
             <button id="stopFastButton" class="fast-button stop-fast" type="button">Stop fast</button>
           </div>
+          <article id="fastInfoCard" class="fast-info-card">
+            <strong>Not fasting yet</strong>
+            <p>Start a fast to see what may be happening over time.</p>
+          </article>
           <ol id="fastHistory" class="fast-history"></ol>
         </section>
         <section class="quick-log home-log" aria-label="Food log">
@@ -48,7 +52,10 @@
           <div class="weed-meter" aria-hidden="true">
             <div id="weedMeterFill" class="weed-meter-fill"></div>
           </div>
-          <p id="weedMeterNote" class="weed-meter-note">Tap consume to record the time.</p>
+          <div class="weed-info-grid">
+            <p id="weedMeterNote" class="weed-meter-note">Tap consume to record the time.</p>
+            <p id="weedGapNote" class="weed-meter-note">Last gap appears after two logs.</p>
+          </div>
           <div class="weed-streaks" aria-label="Weed meter streak records">
             <p id="weedCurrentStreak" class="weed-current-streak">Current streak: none yet</p>
             <article id="weedStageCard" class="weed-stage-card"></article>
@@ -177,6 +184,6 @@
       <ol id="weedStreakRecords" class="tracker-list"></ol>
     </dialog>
 
-    <script src="./app.js?v=46"></script>
+    <script src="./app.js?v=49"></script>
   </body>
 </html>

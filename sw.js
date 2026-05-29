@@ -1,4 +1,4 @@
-const CACHE_NAME = "food-diet-fine-tuner-v46";
+const CACHE_NAME = "food-diet-fine-tuner-v49";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -46,6 +46,9 @@ const APP_ASSETS = [
   "./styles.css?v=44",
   "./styles.css?v=45",
   "./styles.css?v=46",
+  "./styles.css?v=47",
+  "./styles.css?v=48",
+  "./styles.css?v=49",
   "./app.js",
   "./app.js?v=2",
   "./app.js?v=3",
@@ -92,6 +95,9 @@ const APP_ASSETS = [
   "./app.js?v=44",
   "./app.js?v=45",
   "./app.js?v=46",
+  "./app.js?v=47",
+  "./app.js?v=48",
+  "./app.js?v=49",
   "./manifest.webmanifest",
   "./icon.svg",
 ];
