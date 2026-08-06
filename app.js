@@ -119,14 +119,6 @@ async function deleteRecord(storeName, key) {
   await transactionDone(transaction);
 }
 
-async function replaceStore(storeName, records) {
-  const transaction = db.transaction(storeName, "readwrite");
-  const store = transaction.objectStore(storeName);
-  store.clear();
-  records.forEach((record) => store.put(record));
-  await transactionDone(transaction);
-}
-
 function uid(prefix) {
   const id = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   return `${prefix}-${id}`;
@@ -246,75 +238,6 @@ function dayNotesAsEvents() {
     }));
 }
 
-function renderEvents(target, events, emptyMessage) {
-  target.innerHTML = "";
-  if (!events.length) {
-    target.innerHTML = `<li class="empty-state">${escapeText(emptyMessage)}</li>`;
-    return;
-  }
-
-  target.innerHTML = events
-    .map((entry) => {
-      if (entry.type === "meal") {
-        const mealDetails = entry.details?.join(", ") || entry.note || "";
-        return `
-          <li class="event">
-            <div class="event-topline">
-              <strong>${escapeText(entry.foodName)}</strong>
-              <span class="event-badge">${displayTime(entry.createdAt)}</span>
-            </div>
-            ${mealDetails ? `<p>${escapeText(mealDetails)}</p>` : ""}
-          </li>
-        `;
-      }
-
-      if (entry.type === "symptom") {
-        const symptoms = entry.symptoms.join(", ");
-        return `
-          <li class="event">
-            <div class="event-topline">
-              <strong>${escapeText(symptoms)}</strong>
-              <span class="event-badge symptom">${entry.severity} / 5 at ${displayTime(entry.createdAt)}</span>
-            </div>
-            ${entry.note ? `<p>${escapeText(entry.note)}</p>` : ""}
-          </li>
-        `;
-      }
-
-      return `
-        <li class="event">
-          <div class="event-topline">
-            <strong>${displayDay(entry.date)} context</strong>
-            <span class="event-badge note">Day context</span>
-          </div>
-          <p>${escapeText(entry.tags?.join(", ") || entry.note)}</p>
-        </li>
-      `;
-    })
-    .join("");
-}
-
-function renderFoods() {
-  elements.foodCount.textContent = `${state.foods.length} saved`;
-  elements.foodList.innerHTML = state.foods
-    .map((food) => `
-      <li class="food-row">
-        <div>
-          <strong>${escapeText(food.name)}</strong>
-          <small>${food.status === "eliminated" ? "Currently eliminated" : "Available to log"}</small>
-        </div>
-        <button
-          class="status-toggle ${food.status === "eliminated" ? "is-eliminated" : ""}"
-          data-food-id="${food.id}"
-          type="button"
-        >
-          ${food.status === "eliminated" ? "Re-test" : "Eliminate"}
-        </button>
-      </li>
-    `)
-    .join("");
-}
-
 function renderMealChoices() {
   elements.mealFoodChoices.innerHTML = state.foods
     .map((food) => `
@@ -328,32 +251,6 @@ function renderMealChoices() {
       </div>
     `)
     .join("");
-}
-
-function renderToday() {
-  const key = todayKey();
-  const todayEntries = state.entries.filter((entry) => todayKey(new Date(entry.createdAt)) === key);
-  const mealCount = todayEntries.filter((entry) => entry.type === "meal").length;
-  const symptomCount = todayEntries.filter((entry) => entry.type === "symptom").length;
-  const note = state.dayNotes.find((dayNote) => dayNote.date === key);
-
-  elements.dayNoteDate.textContent = displayDay(key);
-  elements.dayContextChoices.querySelectorAll("input").forEach((input) => {
-    input.checked = Boolean(note?.tags?.includes(input.value));
-  });
-  elements.todayCount.textContent = `${mealCount} food ${mealCount === 1 ? "log" : "logs"}, ${symptomCount} symptoms`;
-  elements.todaySummary.textContent = mealCount
-    ? `${mealCount} food ${mealCount === 1 ? "log" : "logs"} recorded today.`
-    : "Tap the green button whenever you eat.";
-  renderEvents(elements.todayEvents, todayEntries, "No foods or symptoms logged today yet.");
-}
-
-function renderHistory() {
-  const type = elements.historyType.value;
-  const events = [...state.entries, ...dayNotesAsEvents()]
-    .filter((entry) => type === "all" || entry.type === type)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  renderEvents(elements.historyEvents, events, "No history matches that filter.");
 }
 
 function render() {
@@ -453,6 +350,16 @@ function fastingInfoForDuration(milliseconds) {
     title: "Extended fast",
     text: "This is a longer fast. Autophagy and ketones may be higher, but extended fasting can carry risks. Consider medical guidance, especially with Crohn's.",
   };
+}
+
+function fastingAchievementForDuration(milliseconds) {
+  const hours = milliseconds / 3600000;
+  if (hours < 4) return "Achieved: post-meal digestion window; fasting adaptations are just beginning.";
+  if (hours < 12) return "Achieved: between-meals fasting; stored glycogen may be helping cover energy needs.";
+  if (hours < 18) return "Achieved: deeper glycogen use; your body may be shifting more toward stored fuel.";
+  if (hours < 24) return "Achieved: rising fat use; ketone production may be increasing for some people.";
+  if (hours < 36) return "Achieved: longer-fast territory; autophagy-related cleanup signals may be increasing, though timing varies.";
+  return "Achieved: extended-fast territory; ketones and cellular recycling signals may be higher, but longer fasts deserve extra caution.";
 }
 
 function cannabisEntries() {
@@ -638,13 +545,6 @@ function weeklyTrackerEntries() {
       chartLabel: "Fasting",
       chartTime: `${formatDuration(new Date(entry.endedAt) - new Date(entry.startedAt || entry.createdAt))} ended ${displayTimestamp(entry.endedAt)}`,
     })),
-    ...cannabisEntries().map((entry) => ({
-      ...entry,
-      chartType: "cannabis",
-      chartDayAt: entry.createdAt,
-      chartLabel: "Weed meter",
-      chartTime: displayTimestamp(entry.createdAt),
-    })),
   ].sort((left, right) => right.chartDayAt.localeCompare(left.chartDayAt));
 }
 
@@ -716,6 +616,7 @@ function renderFastPanel() {
     elements.fastInfoCard.innerHTML = `
       <strong>${escapeText(info.title)}</strong>
       <p>${escapeText(info.text)}</p>
+      <p class="fast-achievement">${escapeText(fastingAchievementForDuration(elapsed))}</p>
     `;
     elements.startFastButton.disabled = true;
     elements.stopFastButton.disabled = false;
@@ -731,13 +632,17 @@ function renderFastPanel() {
   }
 
   elements.fastHistory.innerHTML = lastFast
-    ? `
+    ? (() => {
+        const lastDuration = new Date(lastFast.endedAt) - new Date(lastFast.startedAt || lastFast.createdAt);
+        return `
       <li>
         <span>Last fast</span>
-        <strong>${formatDuration(new Date(lastFast.endedAt) - new Date(lastFast.startedAt || lastFast.createdAt))}</strong>
+        <strong>${formatDuration(lastDuration)}</strong>
         <span>Ended ${displayTimestamp(lastFast.endedAt)}</span>
+        <span>${escapeText(fastingAchievementForDuration(lastDuration))}</span>
       </li>
-    `
+    `;
+      })()
     : '<li class="empty-fast">No completed fasts yet.</li>';
 }
 
@@ -771,18 +676,6 @@ function renderFastCard(entry) {
   `;
 }
 
-function renderCannabisCard(entry) {
-  return `
-    <li class="tracker-entry weed-entry">
-      <strong>Weed meter</strong>
-      <span class="tracker-entry-meta">
-        <time datetime="${entry.chartDayAt}">${escapeText(entry.chartTime)}</time>
-        <button class="delete-entry" data-entry-id="${entry.id}" type="button" aria-label="Delete weed meter log">x</button>
-      </span>
-    </li>
-  `;
-}
-
 function renderTrackerChart(logs) {
   elements.chartZoomValue.textContent = `${Math.round(state.chartZoom * 100)}%`;
   if (!logs.length) {
@@ -794,8 +687,6 @@ function renderTrackerChart(logs) {
   const rowsByLabel = [...new Set(logs.map((entry) => entry.chartLabel))].sort((left, right) => {
     if (left === "Fasting") return 1;
     if (right === "Fasting") return -1;
-    if (left === "Weed meter") return 1;
-    if (right === "Weed meter") return -1;
     return left.localeCompare(right);
   });
   const grouped = new Map();
@@ -815,7 +706,7 @@ function renderTrackerChart(logs) {
           const cards = entries
             .map(
               (entry) => `
-                <article class="weekday-food ${entry.chartType === "fast" ? "weekday-fast" : ""} ${entry.chartType === "cannabis" ? "weekday-weed" : ""}">
+                <article class="weekday-food ${entry.chartType === "fast" ? "weekday-fast" : ""}">
                   <strong>${escapeText(entry.chartLabel)}</strong>
                   <time datetime="${entry.chartDayAt}">${escapeText(entry.chartTime)}</time>
                 </article>
@@ -897,23 +788,10 @@ function renderSelectedCalendarDay(logs) {
     ? selectedLogs
         .map((entry) => {
           if (entry.chartType === "fast") return renderFastCard(entry);
-          if (entry.chartType === "cannabis") return renderCannabisCard(entry);
           return renderTrackCard(entry);
         })
         .join("")
     : '<li class="empty-state">No tracker entries for this day.</li>';
-}
-
-function renderSymptoms() {
-  elements.symptomChoices.innerHTML = symptomNames
-    .map((symptom) => `
-      <label class="chip">
-        <input type="checkbox" name="symptoms" value="${symptom}" />
-        <span>${symptom}</span>
-      </label>
-    `)
-    .join("");
-  elements.symptomTimeLabel.textContent = displayTime(new Date().toISOString());
 }
 
 async function addFoods(names) {
@@ -952,17 +830,6 @@ async function handleAddFood(event) {
   await addFoods(names);
   elements.addFoodForm.reset();
   elements.addFoodDialog.close();
-}
-
-async function toggleFoodStatus(event) {
-  const button = event.target.closest("[data-food-id]");
-  if (!button) return;
-  const food = state.foods.find((item) => item.id === button.dataset.foodId);
-  food.status = food.status === "eliminated" ? "active" : "eliminated";
-  food.updatedAt = new Date().toISOString();
-  await saveRecord("foods", food);
-  await loadState();
-  render();
 }
 
 async function saveFoodTrack(foodId) {
@@ -1065,40 +932,6 @@ async function handleSavedFoodDelete(event) {
   render();
 }
 
-async function handleSymptom(event) {
-  event.preventDefault();
-  const formData = new FormData(elements.symptomForm);
-  const symptoms = formData.getAll("symptoms");
-  if (!symptoms.length) {
-    elements.symptomChoices.querySelector("input").focus();
-    return;
-  }
-
-  await saveRecord("entries", {
-    id: uid("symptom"),
-    type: "symptom",
-    symptoms,
-    severity: Number(formData.get("severity")),
-    createdAt: new Date().toISOString(),
-  });
-  elements.symptomForm.reset();
-  elements.symptomForm.querySelector('input[name="severity"][value="3"]').checked = true;
-  await loadState();
-  render();
-}
-
-async function handleDayNote(event) {
-  event.preventDefault();
-  await saveRecord("dayNotes", {
-    date: todayKey(),
-    text: "",
-    tags: new FormData(elements.dayNoteForm).getAll("tags"),
-    updatedAt: new Date().toISOString(),
-  });
-  await loadState();
-  render();
-}
-
 function changeView(event) {
   const button = event.target.closest("[data-view]");
   if (!button) return;
@@ -1107,51 +940,6 @@ function changeView(event) {
   document.querySelectorAll(".view").forEach((view) => {
     view.classList.toggle("is-active", view.id === `${state.view}View`);
   });
-}
-
-function exportData() {
-  const blob = new Blob(
-    [JSON.stringify({ exportedAt: new Date().toISOString(), foods: state.foods, entries: state.entries, dayNotes: state.dayNotes }, null, 2)],
-    { type: "application/json" },
-  );
-  const link = document.createElement("a");
-  link.download = `food-diet-fine-tuner-${todayKey()}.json`;
-  link.href = URL.createObjectURL(blob);
-  link.click();
-  URL.revokeObjectURL(link.href);
-  elements.backupStatus.textContent = "Backup exported.";
-}
-
-function validRecords(records, keys) {
-  return Array.isArray(records) && records.every((record) => keys.every((key) => key in record));
-}
-
-async function importData(event) {
-  const [file] = event.target.files;
-  if (!file) return;
-
-  try {
-    const data = JSON.parse(await file.text());
-    if (
-      !validRecords(data.foods, ["id", "name", "status"]) ||
-      !validRecords(data.entries, ["id", "type", "createdAt"]) ||
-      !validRecords(data.dayNotes, ["date", "text", "updatedAt"])
-    ) {
-      throw new Error("Backup shape is not recognized.");
-    }
-    await Promise.all([
-      replaceStore("foods", data.foods),
-      replaceStore("entries", data.entries),
-      replaceStore("dayNotes", data.dayNotes),
-    ]);
-    await loadState();
-    render();
-    elements.backupStatus.textContent = "Backup imported.";
-  } catch (error) {
-    elements.backupStatus.textContent = error.message;
-  } finally {
-    elements.importInput.value = "";
-  }
 }
 
 function bindEvents() {

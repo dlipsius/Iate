@@ -202,6 +202,35 @@ h2 {
   opacity: 0.45;
 }
 
+.fast-info-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  padding: 10px;
+}
+
+.fast-info-card strong {
+  color: var(--leaf-deep);
+  font-size: 0.9rem;
+}
+
+.fast-info-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 750;
+  line-height: 1.28;
+}
+
+.fast-info-card .fast-achievement {
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+  color: var(--leaf-deep);
+  font-weight: 900;
+}
+
 .fast-history {
   display: grid;
   gap: 8px;
@@ -300,10 +329,19 @@ h2 {
   transition: height 180ms ease, background 180ms ease;
 }
 
+.weed-info-grid {
+  display: grid;
+  gap: 7px;
+}
+
 .weed-meter-note {
   margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  padding: 8px;
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: 0.78rem;
   font-weight: 800;
   text-align: center;
 }
@@ -835,12 +873,6 @@ h2 {
 .fast-entry {
   border-color: #d99298;
   background: #fff2f3;
-}
-
-.weekday-weed,
-.weed-entry {
-  border-color: #9bb86d;
-  background: #f4faec;
 }
 
 .weekday-food strong,

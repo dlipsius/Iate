@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title>Food Diet Fine Tuner</title>
+  <rect width="512" height="512" rx="112" fill="#1b7a46"/>
+  <path fill="#fffdf8" d="M170 112c24 0 42 19 42 43v91c0 30-18 56-44 67v87c0 20-16 36-36 36s-36-16-36-36v-87c-26-11-44-37-44-67v-91c0-24 18-43 42-43v119h18V112h20v119h18V112h20Zm161 0c67 0 121 54 121 121 0 48-28 90-69 109v58c0 20-16 36-36 36s-36-16-36-36V112h20Zm52 72v89c18-13 29-34 29-58 0-14-4-27-11-38-5-8-11-15-18-21v28Z"/>
+</svg>
